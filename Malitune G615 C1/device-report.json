@@ -1,0 +1,27 @@
+{
+  "project": "MaliTune G615",
+  "status": "device-report-only-not-a-vulkan-icd-manifest",
+  "target": {
+    "soc_platform": "MT6878",
+    "gpu_reported_by_surfaceflinger": "ARM Mali-G615 MC2",
+    "android_release": "16",
+    "android_api": 36,
+    "kernel": "6.1.138-android14",
+    "abi": "arm64-v8a",
+    "kernel_device": "/dev/mali0",
+    "stock_gles_driver": "ARM Mali r44p1",
+    "stock_vulkan_hal": "/vendor/lib64/hw/mt6878/vulkan.mali.so"
+  },
+  "build_profile": "g615-v11-csf",
+  "validation": {
+    "gpu_id_confirmed": false,
+    "panvk_runtime_tested": false,
+    "gta_v_launcher_tested": false,
+    "fps_gain_claimed": false
+  },
+  "notes": [
+    "This JSON is a device/build report, not an Android Vulkan ICD manifest.",
+    "Do not install it as a driver configuration.",
+    "Keep the stock vendor driver unchanged."
+  ]
+}
