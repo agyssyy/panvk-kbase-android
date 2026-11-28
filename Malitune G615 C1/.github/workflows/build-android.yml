@@ -1,0 +1,104 @@
+name: MaliTune G615 Android build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/build-android.yml"
+      - "README-MALITUNE.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: malitune-g615-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # This is a build overlay for zenithblue-oss/panvk-kbase-android.
+    # Add this workflow to a fork of that repository.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout PanVK source
+        uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git python3 python3-pip python3-venv \
+            meson ninja-build pkg-config cmake \
+            bison flex gettext glslang-tools \
+            libdrm-dev libexpat1-dev libwayland-dev \
+            wayland-protocols libx11-dev libxext-dev \
+            libxdamage-dev libxfixes-dev libxrandr-dev \
+            libxcb1-dev libxcb-dri3-dev libxcb-present-dev \
+            libxcb-sync-dev libxcb-xfixes0-dev libxcb-randr0-dev \
+            libxcb-shm0-dev libxcb-keysyms1-dev libxcb-icccm4-dev \
+            libxcb-image0-dev libxcb-render-util0-dev
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install pinned Android NDK
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_PATH"
+
+      - name: Fetch pinned Mesa source
+        run: ./scripts/fetch-mesa.sh
+
+      - name: Apply G615 CSF patches
+        run: ./scripts/apply-patches.sh --profile g615-v11-csf
+
+      - name: Build Android ARM64 Vulkan driver
+        run: |
+          ./scripts/build-android.sh \
+            --profile g615-v11-csf \
+            --api 35 \
+            --ndk "$ANDROID_NDK_ROOT"
+
+      - name: Validate Android binary
+        run: |
+          test -s dist/android-g615-v11-csf/libvulkan_panfrost.so
+          ./scripts/validate-binary.sh \
+            --abi android \
+            dist/android-g615-v11-csf/libvulkan_panfrost.so
+          file dist/android-g615-v11-csf/libvulkan_panfrost.so
+          sha256sum dist/android-g615-v11-csf/libvulkan_panfrost.so
+
+      - name: Collect build metadata
+        if: always()
+        run: |
+          mkdir -p malitune-artifact
+          if [ -f dist/android-g615-v11-csf/libvulkan_panfrost.so ]; then
+            cp dist/android-g615-v11-csf/libvulkan_panfrost.so malitune-artifact/
+          fi
+          {
+            echo "Profile: g615-v11-csf"
+            echo "Target ABI: arm64-v8a (Android/Bionic)"
+            echo "Android NDK: 27.2.12479018"
+            echo "Android API target: 35"
+            echo "Build source: zenithblue-oss/panvk-kbase-android"
+            echo "Commit: $GITHUB_SHA"
+            echo "Device under test: Redmi Note 15 Pro 5G / MT6878 / Mali-G615 MC2 (user-reported)"
+            echo "Status: build artifact only; not yet validated on this device or in GTA V Android Launcher"
+          } > malitune-artifact/BUILD-INFO.txt
+          if [ -f malitune-artifact/libvulkan_panfrost.so ]; then
+            sha256sum malitune-artifact/libvulkan_panfrost.so >> malitune-artifact/BUILD-INFO.txt
+          fi
+
+      - name: Upload build artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MaliTune-G615-Android-arm64
+          path: malitune-artifact/
+          if-no-files-found: warn
+          retention-days: 14
+          
