@@ -41,8 +41,10 @@ jobs:
             libxcb-shm0-dev libxcb-keysyms1-dev libxcb-icccm4-dev \
             libxcb-image0-dev libxcb-render-util0-dev
 
-      - name: Install Android SDK and NDK
-        uses: android-actions/setup-android@v3
+            - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
 
       - name: Install pinned Android NDK
         run: |
